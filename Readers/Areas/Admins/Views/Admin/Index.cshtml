@@ -1,0 +1,67 @@
+@model IReadOnlyList<AdminCommentDTO>
+
+@{
+    ViewData["Title"] = "Comment moderation";
+    ViewData["MetaDescription"] = "Review and moderate comments posted by Readers users.";
+    ViewData["Robots"] = "noindex,nofollow";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/AdminsPage.css" asp-append-version="true" />
+}
+
+<section class="admin-comments-page">
+    <header class="admin-comments-header">
+        <div>
+            <p class="admin-eyebrow">Admin area</p>
+            <h1>Comment moderation</h1>
+            <p>Review comments posted by Readers users.</p>
+        </div>
+        <div class="admin-comment-count" aria-label="Total comments">
+            <span>@Model.Count</span>
+            <span>@(Model.Count == 1 ? "comment" : "comments")</span>
+        </div>
+    </header>
+
+    @if (TempData["AdminMessage"] is string message)
+    {
+        <div class="admin-notice" role="status">@message</div>
+    }
+
+    @if (Model.Count == 0)
+    {
+        <div class="admin-empty-state">
+            <h2>No comments to review</h2>
+            <p>Comments will appear here when readers post them.</p>
+        </div>
+    }
+    else
+    {
+        <div class="admin-comment-list">
+            @foreach (var comment in Model)
+            {
+                <article class="admin-comment-card">
+                    <div class="admin-comment-meta">
+                        <div>
+                            <h2>@comment.UserName</h2>
+                            <p class="admin-comment-email">@comment.UserEmail</p>
+                        </div>
+                        <time datetime="@comment.CreatedAt.ToString("O")">
+                            @comment.CreatedAt.ToString("MMM d, yyyy · h:mm tt")
+                        </time>
+                    </div>
+
+                    <p class="admin-comment-book">On <strong>@comment.BookTitle</strong></p>
+                    <p class="admin-comment-content">@comment.Content</p>
+
+                    <form asp-area="Admins" asp-controller="Admin" asp-action="Delete" method="post"
+                          onsubmit="return confirm('Delete this comment?');">
+                        <input type="hidden" name="id" value="@comment.Id" />
+                        @Html.AntiForgeryToken()
+                        <button class="admin-delete-button" type="submit">Delete comment</button>
+                    </form>
+                </article>
+            }
+        </div>
+    }
+</section>
