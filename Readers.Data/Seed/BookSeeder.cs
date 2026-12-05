@@ -10,6 +10,8 @@
             private const string AdminEmail = "admin@readers.local";
             private const string AdminPassword = "ReadersAdmin2026!";
             private const string AdminRole = "Admin";
+            private const string DemoEmail = "demo@readers.local";
+            private const string DemoPassword = "ReadersDemo2026!";
 
             public static async Task SeedAsync(
                 ApplicationDbContext context,
@@ -47,7 +49,10 @@
                 }
 
                 if (await context.Books.AnyAsync())
+                {
+                    await SeedDemoCommentsAsync(context, userManager);
                     return;
+                }
 
                 // ---------- AUTHORS ----------
                 var martin = new Author { Name = "George R.R. Martin", Country = "United States" ,ImageUrl = "https://pub-ca6d55b9471c427cadc570b86113a1a6.r2.dev/Authors/GeorgeRRMartin.webp" };
@@ -133,6 +138,60 @@
                 };
 
                 context.Books.AddRange(books);
+
+                await context.SaveChangesAsync();
+                await SeedDemoCommentsAsync(context, userManager);
+            }
+
+            private static async Task SeedDemoCommentsAsync(
+                ApplicationDbContext context,
+                UserManager<ApplicationUser> userManager)
+            {
+                var demoUser = await userManager.FindByEmailAsync(DemoEmail);
+                if (demoUser == null)
+                {
+                    demoUser = new ApplicationUser
+                    {
+                        UserName = DemoEmail,
+                        Email = DemoEmail,
+                        EmailConfirmed = true,
+                        UserTypedName = "Demo Reader"
+                    };
+
+                    var userResult = await userManager.CreateAsync(demoUser, DemoPassword);
+                    if (!userResult.Succeeded)
+                        throw new InvalidOperationException($"Could not create demo user: {string.Join(", ", userResult.Errors.Select(error => error.Description))}");
+                }
+
+                var sampleComments = new[]
+                {
+                    (BookTitle: "A Game of Thrones", Content: "A gripping start to the series, with a richly detailed world.", DaysAgo: 12),
+                    (BookTitle: "Animal Farm", Content: "A sharp, memorable story that invites plenty of discussion.", DaysAgo: 8),
+                    (BookTitle: "The Book Thief", Content: "Moving characters and an unforgettable perspective on wartime life.", DaysAgo: 4)
+                };
+                var bookTitles = sampleComments.Select(comment => comment.BookTitle).ToArray();
+                var books = await context.Books
+                    .Where(book => bookTitles.Contains(book.Title))
+                    .ToDictionaryAsync(book => book.Title);
+                var existingComments = await context.Comments
+                    .Where(comment => comment.UserId == demoUser.Id)
+                    .Select(comment => new { comment.BookId, comment.Content })
+                    .ToListAsync();
+
+                foreach (var sampleComment in sampleComments)
+                {
+                    if (!books.TryGetValue(sampleComment.BookTitle, out var book) ||
+                        existingComments.Any(comment => comment.BookId == book.Id && comment.Content == sampleComment.Content))
+                        continue;
+
+                    context.Comments.Add(new Comment
+                    {
+                        BookId = book.Id,
+                        UserId = demoUser.Id,
+                        Content = sampleComment.Content,
+                        CreatedAt = DateTime.UtcNow.AddDays(-sampleComment.DaysAgo)
+                    });
+                }
 
                 await context.SaveChangesAsync();
             }
